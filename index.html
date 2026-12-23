@@ -1,0 +1,332 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Dashboard</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg, #dbeafe, #e0e7ff);
+  min-height: 100vh;
+  padding: 25px;
+  color: #1e293b;
+}
+
+.container {
+  max-width: 850px;
+  margin: auto;
+}
+
+h1 {
+  text-align: center;
+  color: #1d4ed8;
+  margin: 20px 0;
+}
+
+.subtitle {
+  text-align: center;
+  margin-bottom: 25px;
+  color: #64748b;
+}
+
+.search-box {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+button {
+  padding: 15px 22px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+#status {
+  text-align: center;
+  margin: 15px;
+  color: #475569;
+}
+
+.card {
+  background: white;
+  padding: 25px;
+  border-radius: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 5px 20px #94a3b833;
+}
+
+.current {
+  text-align: center;
+}
+
+.current h2 {
+  color: #1d4ed8;
+  margin-bottom: 12px;
+}
+
+.temperature {
+  font-size: 55px;
+  font-weight: bold;
+  margin: 15px;
+}
+
+.condition {
+  font-size: 20px;
+  color: #64748b;
+}
+
+.forecast-title {
+  margin-bottom: 18px;
+}
+
+.forecast {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+
+.day {
+  background: #eff6ff;
+  padding: 15px 8px;
+  border-radius: 15px;
+  text-align: center;
+}
+
+.day p {
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+.day strong {
+  color: #2563eb;
+}
+
+@media(max-width: 600px) {
+  body {
+    padding: 15px;
+  }
+
+  .forecast {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .search-box {
+    flex-direction: column;
+  }
+
+  button {
+    width: 100%;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🌦️ Weather Dashboard</h1>
+<p class="subtitle">Discover the weather around the world</p>
+
+<form class="search-box" id="form">
+  <input type="text" id="city" placeholder="Enter city name..." />
+  <button type="submit" id="searchBtn">Search</button>
+</form>
+
+<p id="status">Search for a city to see its weather.</p>
+
+<div id="results"></div>
+
+</div>
+
+<script>
+const form = document.getElementById("form");
+const cityInput = document.getElementById("city");
+const status = document.getElementById("status");
+const results = document.getElementById("results");
+const searchBtn = document.getElementById("searchBtn");
+
+const weatherLabels = {
+  0: "Clear Sky",
+  1: "Mainly Clear",
+  2: "Partly Cloudy",
+  3: "Cloudy",
+  45: "Foggy",
+  48: "Foggy",
+  51: "Light Drizzle",
+  53: "Drizzle",
+  55: "Heavy Drizzle",
+  61: "Light Rain",
+  63: "Rain",
+  65: "Heavy Rain",
+  71: "Light Snow",
+  73: "Snow",
+  75: "Heavy Snow",
+  80: "Rain Showers",
+  81: "Rain Showers",
+  82: "Heavy Rain Showers",
+  95: "Thunderstorm",
+  96: "Thunderstorm",
+  99: "Thunderstorm"
+};
+
+async function findCity(name) {
+  const url = "https://geocoding-api.open-meteo.com/v1/search?count=1&name=" +
+    encodeURIComponent(name);
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error("Search service is not responding.");
+  }
+
+  const data = await response.json();
+
+  if (!data.results || !data.results.length) {
+    throw new Error("City not found. Try another city.");
+  }
+
+  return data.results[0];
+}
+
+async function getWeather(lat, lon) {
+  const url =
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    "&current=temperature_2m,weather_code" +
+    "&daily=temperature_2m_max,temperature_2m_min,weather_code" +
+    "&forecast_days=5&timezone=auto";
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error("Could not load the weather forecast.");
+  }
+
+  return await response.json();
+}
+
+function showWeather(city, weather) {
+  results.replaceChildren();
+
+  const current = weather.current;
+  const daily = weather.daily;
+
+  const currentCard = document.createElement("div");
+  currentCard.className = "card current";
+
+  const heading = document.createElement("h2");
+  heading.textContent = city.name + ", " + city.country;
+
+  const temperature = document.createElement("div");
+  temperature.className = "temperature";
+  temperature.textContent = Math.round(current.temperature_2m) + "°C";
+
+  const condition = document.createElement("p");
+  condition.className = "condition";
+  condition.textContent =
+    weatherLabels[current.weather_code] || "Unknown Conditions";
+
+  currentCard.append(heading, temperature, condition);
+  results.appendChild(currentCard);
+
+  const forecastCard = document.createElement("div");
+  forecastCard.className = "card";
+
+  const title = document.createElement("h2");
+  title.className = "forecast-title";
+  title.textContent = "5-Day Forecast";
+
+  const forecast = document.createElement("div");
+  forecast.className = "forecast";
+
+  for (let i = 0; i < 5; i++) {
+    const day = document.createElement("div");
+    day.className = "day";
+
+    const date = document.createElement("p");
+    date.textContent = new Date(daily.time[i] + "T12:00:00")
+      .toLocaleDateString("en-US", { weekday: "short" });
+
+    const label = document.createElement("p");
+    label.textContent = weatherLabels[daily.weather_code[i]] || "Unknown";
+
+    const max = document.createElement("strong");
+    max.textContent = Math.round(daily.temperature_2m_max[i]) + "°";
+
+    const min = document.createElement("p");
+    min.textContent = Math.round(daily.temperature_2m_min[i]) + "°";
+
+    day.append(date, label, max, min);
+    forecast.appendChild(day);
+  }
+
+  forecastCard.append(title, forecast);
+  results.appendChild(forecastCard);
+}
+
+form.addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  const name = cityInput.value.trim();
+
+  if (!name) {
+    status.textContent = "Please enter a city name.";
+    return;
+  }
+
+  searchBtn.disabled = true;
+  status.textContent = "Loading weather...";
+  results.replaceChildren();
+
+  try {
+    const city = await findCity(name);
+    const weather = await getWeather(city.latitude, city.longitude);
+
+    showWeather(city, weather);
+    status.textContent = "Weather updated successfully!";
+    localStorage.setItem("lastCity", name);
+
+  } catch (error) {
+    status.textContent = error.message.includes("Failed to fetch")
+      ? "Network problem. Please check your internet connection."
+      : error.message;
+
+  } finally {
+    searchBtn.disabled = false;
+  }
+});
+
+const lastCity = localStorage.getItem("lastCity");
+
+if (lastCity) {
+  cityInput.value = lastCity;
+  form.requestSubmit();
+}
+</script>
+</body>
+</html>
